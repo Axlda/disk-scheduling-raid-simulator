@@ -1,68 +1,111 @@
+# RAID Simulator
 
-# RAID 5 Simulator (Elif Sena)
+This part of the CS307 Operating Systems project simulates how RAID arrays store data and respond to drive failures. RAID 0 and RAID 1 are implemented and can be used directly from Python. The Streamlit RAID page is currently a preview with disabled controls.
 
-## Overview
+## Files
 
-This project demonstrates how RAID 5 uses data striping
-and distributed parity to protect data against a single
-disk failure.
+| File | Purpose |
+| --- | --- |
+| `drive.py` | Shared drive model with block storage and simulated failures |
+| `raid0.py` | Striping across drives and failure handling |
+| `raid1.py` | Mirroring, degraded operation, and drive replacement and rebuild |
+| `raid5.py` | RAID 5 parity and recovery, owned by Elif |
+| `plots.py` | RAID comparison charts, owned by Elif |
 
-## Features
+## Shared drive model
 
-- Supports 3 to 8 disks
-- Distributes data blocks across disks
-- Calculates parity using XOR
-- Simulates a single disk failure
-- Recovers missing blocks using surviving disks
-- Displays step-by-step XOR calculations
-- Calculates usable storage capacity
-- Provides an interactive Streamlit interface
+`Drive(capacity)` creates a drive with that many block slots. Capacity is measured in blocks. Blocks are indexed from `0` and store integers. An empty block is `None`, so `0` is valid data.
 
-## How RAID 5 Works
+- `drive.write(index, value)` stores a value in a block.
+- `drive.read(index)` returns the value in a block.
+- `drive.fail()` marks the drive as failed. Reads and writes then raise `RuntimeError`.
 
-RAID 5 distributes data and parity across multiple disks.
+## Array interface
 
-Parity is calculated using XOR:
+Both implemented levels expose `create_array(drives)` and require at least two drives. Logical block indexes and drive indexes start at `0`.
 
-Parity = Data1 XOR Data2
+| Method | Behavior |
+| --- | --- |
+| `write(data)` | Appends a list of integer blocks to the array. |
+| `read(block)` | Reads one logical block. An unwritten block returns `None`. |
+| `fail(index)` | Simulates failure of the drive at that index. |
+| `replace(index, drive)` | Installs an empty replacement drive in RAID 1. |
+| `rebuild(index)` | Copies the surviving mirror’s data to the RAID 1 replacement. |
+| `status()` | Reports usable capacity, availability, recovery state, and each drive’s block layout. |
 
-If one disk fails, its missing blocks can be reconstructed
-using the remaining blocks in each stripe.
+**RAID 0** distributes consecutive blocks across drives. Its usable capacity is the smallest drive’s capacity multiplied by the number of drives. A single drive failure makes the array unavailable. Replacement and rebuild are unsupported.
 
-RAID 5 requires at least 3 disks and tolerates
-one disk failure.
+**RAID 1** stores the same data on each working mirror. Its usable capacity is the capacity of the smallest drive. The array can still read and write as long as one mirror survives. A replacement joins the mirror once its rebuild finishes.
 
-## Capacity
+## Quick demo
 
-For equal-sized disks:
+From the repository root, run:
 
-Usable Capacity = (Number of Disks - 1) * Disk Capacity
+```powershell
+python
+```
 
-Example:
+At the `>>>` prompt, paste:
 
-3 disks * 100 GB = 300 GB raw capacity
+```python
+from RAID.drive import Drive
+from RAID.raid0 import create_array as create_raid0
+from RAID.raid1 import create_array as create_raid1
 
-Usable Capacity = 200 GB
+raid0 = create_raid0([Drive(2), Drive(2)])
+raid0.write([10, 20, 30, 40])
+print([drive.blocks for drive in raid0.drives])  # [[10, 30], [20, 40]]
 
-## Running the Simulator
+raid0.fail(0)
+print(raid0.status()["available"])  # False
 
-From the project root folder:
+raid1 = create_raid1([Drive(2), Drive(2)])
+raid1.write([10, 20])
+raid1.fail(0)
+print(raid1.read(1))  # 20, read from the surviving mirror
+
+replacement = Drive(2)
+raid1.replace(0, replacement)
+raid1.rebuild(0)
+print(replacement.blocks)  # [10, 20]
+
+raid1.fail(1)
+print(raid1.read(1))  # 20, read from the rebuilt drive
+```
+
+Type `exit()` to return to the terminal.
+
+## Project tests
+
+With the project dependencies installed, run the existing app and scheduling tests from the repository root:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Use the quick demo above to check RAID 0 striping and failure behavior, and RAID 1 reads and rebuild.
+
+## RAID 5 and charts
+
+RAID 5 integration will use the shared drive model and the common `create_array(drives)` entry point. The comparison charts will use `plot_comparison(results)` to return a Matplotlib figure.
+
+## RAID 5 Prototype
+
+The RAID 5 simulator currently supports:
+- Data striping and rotating XOR parity
+- Single-disk failure simulation
+- Recovery of missing blocks
+- Interactive Streamlit interface
+- Usable capacity calculation
+
+Files:
+- `raid5.py`: RAID 5 simulation logic
+- `raid5_ui.py`: Standalone Streamlit interface
+
+Run the RAID 5 simulator from the project root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run RAID\raid5_ui.py --server.port 8502
 ```
 
-Open http://localhost:8502
-
-## Files
-
-- raid5.py: RAID 5 logic, parity and recovery
-- raid5_ui.py: Interactive Streamlit interface
-
-## Limitations
-
-This is an educational simulation using integer data
-blocks, not a real disk storage system.
-
-The implemented recovery supports one failed disk.
-Two-disk failure recovery is not supported.
+Note: The standalone simulator still needs integration with the shared RAID interface and main application.
