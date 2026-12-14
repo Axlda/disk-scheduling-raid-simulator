@@ -88,3 +88,24 @@ Use the quick demo above to check RAID 0 striping and failure behavior, and RAID
 ## RAID 5 and charts
 
 RAID 5 integration will use the shared drive model and the common `create_array(drives)` entry point. The comparison charts will use `plot_comparison(results)` to return a Matplotlib figure.
+
+## RAID 5 Prototype
+
+The RAID 5 simulator currently supports:
+- Data striping and rotating XOR parity
+- Single-disk failure simulation
+- Recovery of missing blocks
+- Interactive Streamlit interface
+- Usable capacity calculation
+
+Files:
+- `raid5.py`: RAID 5 simulation logic
+- `raid5_ui.py`: Standalone Streamlit interface
+
+Run the RAID 5 simulator from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run RAID\raid5_ui.py --server.port 8502
+```
+
+Note: The standalone simulator still needs integration with the shared RAID interface and main application.
