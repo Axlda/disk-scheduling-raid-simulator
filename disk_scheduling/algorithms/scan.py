@@ -1,10 +1,27 @@
 def schedule(requests, start_head, *, max_track, direction):
-    """Return (service_order, head_path) for the given request queue.
+    """Sweep to the physical edge before reversing for remaining requests."""
+    return sweep(requests, start_head, max_track, direction, circular=False)
 
-    Requests are cylinder numbers from 0 to max_track, inclusive.
-    Direction is "up" or "down" for algorithms that use it.
-    Service order lists the requests served, including repeated requests.
-    The head path starts at start_head and includes any unrequested
-    cylinders visited, such as a disk boundary where SCAN changes direction.
-    """
-    raise NotImplementedError("This scheduler is not implemented yet.")
+
+def sweep(requests, start_head, max_track, direction, *, circular):
+    down = direction == "down"
+    edge, opposite = (0, max_track) if down else (max_track, 0)
+    first, remaining = [], []
+    for track in requests:
+        ahead = track <= start_head if down else track >= start_head
+        if ahead:
+            first.append(track)
+        else:
+            remaining.append(track)
+
+    first.sort(reverse=down)
+    remaining.sort(reverse=down if circular else not down)
+    path = [start_head, *first]
+    if remaining:
+        if path[-1] != edge:
+            path.append(edge)
+        # A request at the wrap destination already represents that landing.
+        if circular and remaining[0] != opposite:
+            path.append(opposite)
+        path.extend(remaining)
+    return first + remaining, path
