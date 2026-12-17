@@ -1,4 +1,4 @@
-   def schedule(requests, start_head, *, max_track, direction):
+def schedule(requests, start_head, *, max_track, direction):
     """Return (service_order, head_path) for the given request queue.
 
     Requests are cylinder numbers from 0 to max_track, inclusive.
