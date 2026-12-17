@@ -8,7 +8,7 @@ from disk_scheduling.compare import improvement
 from disk_scheduling.plots import plot_paths, plot_totals
 from disk_scheduling.runner import ALGORITHMS
 from disk_scheduling.workloads import WORKLOADS
-
+from disk_scheduling.multi_workload import plot_workloads, workload_totals
 PRESETS = {
     "FCFS vs. IFCFS": ["FCFS", "IFCFS"],
     "SCAN vs. Elnaas & Sullabi (2024)": ["SCAN", "Elnaas & Sullabi (2024)"],
@@ -74,10 +74,15 @@ writer.writerows(rows)
 st.download_button("Download CSV", output.getvalue(), "movement.csv", "text/csv",
                    on_click="ignore")
 
-# Teammate 2 can extend these plots for multi-workload experiments.
+
 st.pyplot(plot_paths({name: r.head_path for name, r in results.items()}))
 st.pyplot(plot_totals(totals))
 st.subheader("Movement details")
 for name, result in results.items():
     with st.expander(name):
         ui.details(result)
+
+st.subheader("All workloads")
+workload_rows = workload_totals(names)
+st.table(workload_rows)
+st.pyplot(plot_workloads(workload_rows, names))
