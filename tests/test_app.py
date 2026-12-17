@@ -14,8 +14,8 @@ class AppTests(unittest.TestCase):
         app.button[2].click().run()
         app.selectbox[0].select("ODSA").run()
         app.button[0].click().run()
-        self.assertIn("Implementation pending", app.info[0].value)
-        self.assertFalse(app.metric)
+        self.assertFalse(app.exception)
+        self.assertTrue(app.metric)
 
         app.switch_page("pages/comparison.py").run()
         for option in app.selectbox[0].options:
