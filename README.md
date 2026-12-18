@@ -1,87 +1,377 @@
 # Disk Scheduling and RAID Simulator
 
-CS307 Operating Systems group project. Use the Python and Streamlit app to inspect a disk head path or compare schedulers on the same queue. Matplotlib draws the paths and movement totals. The RAID page previews the controls for the next phase.
+CS307 – Operating Systems  
+International University of Sarajevo
 
-## Run on Windows
+## 1. Project Overview
 
-From the repository root in PowerShell, set up a Python 3.10+ environment once.
+This project is an interactive simulator that demonstrates two important concepts in operating systems:
+
+- Disk scheduling algorithms and disk head movement.
+- RAID storage systems, performance, reliability and data recovery.
+
+The application allows users to configure simulations, compare algorithms, visualize results and investigate how different storage techniques respond to disk failures.
+
+The entire project is integrated into a single Streamlit application.
+
+## 2. Technologies
+
+| Technology | Purpose |
+| --- | --- |
+| Python | Simulation logic and algorithms |
+| Streamlit | Interactive graphical interface |
+| Matplotlib | Charts and visualizations |
+| Unittest | Automated testing |
+| Git and GitHub | Version control and collaboration |
+
+## 3. Installation and Setup
+
+### Requirements
+
+- Python 3.10 or later
+- Git
+
+### Clone the repository
+
+```powershell
+git clone https://github.com/Axlda/disk-scheduling-raid-simulator.git
+cd disk-scheduling-raid-simulator
+```
+
+### Create a virtual environment
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Start the app and open the local URL printed in the terminal.
+### Activate the virtual environment
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\Activate.ps1
 ```
 
-With the environment activated, use `python -m streamlit run app.py`. Press Ctrl+C to stop the server. Run the algorithm and Streamlit tests from the same folder.
+### Install dependencies
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+python -m pip install -r requirements.txt
 ```
 
-## Project map and ownership
+## 4. Running the Application
 
-| Location | Purpose |
+Run the following command from the project root:
+
+```powershell
+python -m streamlit run app.py
+```
+
+Open the local URL displayed in the terminal, normally:
+
+http://localhost:8501
+
+Use the sidebar to navigate between the three application pages.
+
+| Page | Purpose |
 | --- | --- |
-| `app.py`, `pages/` | Native navigation, simulator, comparisons and RAID controls |
-| `disk_scheduling/algorithms/` | One module per scheduler |
-| `disk_scheduling/runner.py`, `compare.py` | Registry, validation, results, metrics and movement steps |
-| `disk_scheduling/ui.py`, `plots.py`, `workloads.py` | Shared inputs and details, charts and presets |
-| `RAID/` | Drive, array and chart placeholders |
-| `tests/` | Manual paths, paper examples, metrics and page checks |
+| Disk Scheduling Simulator | Run individual scheduling algorithms |
+| Comparisons & Reports | Compare algorithms and export results |
+| RAID Simulator | Simulate RAID levels, disk failures and recovery |
 
-- **Teammate 1** completed FCFS, SSTF, SCAN, C-SCAN, the shared runner, navigation and comparison tools.
-- **Teammate 2** reviews the existing IFCFS implementation, completes Elnaas & Sullabi (2024) and ODSA, verifies papers, adds research presets and extends experiment charts. IFCFS runs but remains unverified.
-- **Teammate 3** implements drives, RAID 0 and 1, failure handling and mirror recovery.
-- **Teammate 4** implements RAID 5, parity, degraded reads, reconstruction and RAID charts. See the [RAID interface](RAID/README.md). All RAID actions are disabled.
+Press `Ctrl+C` in the terminal to stop the application.
 
-## Scheduling contract
+## 5. Disk Scheduling Simulator
+
+Disk scheduling determines the order in which disk requests are serviced.
+
+The simulator demonstrates how different scheduling algorithms affect total head movement and average movement per request.
+
+### Implemented algorithms
+
+| Algorithm | Description |
+| --- | --- |
+| FCFS | First Come First Served |
+| SSTF | Shortest Seek Time First |
+| SCAN | Services requests while moving toward a disk boundary before reversing |
+| C-SCAN | Services requests in one direction and returns to the opposite boundary |
+| IFCFS | Improved First Come First Served |
+| Elnaas & Sullabi (2024) | Research-based disk scheduling algorithm |
+| ODSA | Optimized Disk Scheduling Algorithm |
+
+### Features
+
+- Custom request queues.
+- Configurable initial head position.
+- Configurable maximum cylinder.
+- Initial movement direction.
+- Research-based workload presets.
+- Disk head movement visualization.
+- Service order and head path.
+- Individual movement calculations.
+- Total and average head movement.
+
+### Scheduling interface
+
+Each scheduling algorithm follows a common function interface.
 
 ```python
 def schedule(requests, start_head, *, max_track, direction):
-    # Return two independent lists when ready.
-    raise NotImplementedError("Implementation pending")
+    ...
 ```
 
-Use integer cylinders from 0 through `max_track` inclusive. Direction is `"up"` or `"down"`. Return `(service_order, head_path)`. Preserve the input and include each request once, even duplicates and zero-distance services. Start the path at the initial head and add one entry per service plus any required unrequested boundaries. An empty queue returns `([], [start_head])`.
+The function returns two independent lists:
 
-FCFS follows arrival order. SSTF recalculates distances each step and resolves ties by arrival order. SCAN and C-SCAN serve requests at the head first. When work remains behind the sweep, SCAN goes to the physical edge and reverses. C-SCAN counts the full trip to the other edge and continues in the original direction. Both stop at the last service. A wrap landing on a request counts as one step with both events.
+- `service_order` contains the order in which requests are serviced.
+- `head_path` contains the complete movement of the disk head.
 
-Complete an existing placeholder in place. For a new algorithm import its module and add its function to `ALGORITHMS` in `runner.py`. Keep UI and plotting imports out of schedulers. Update tests when replacing a placeholder.
+Cylinder values are integers between `0` and `max_track`, inclusive.
+
+The direction is either `"up"` or `"down"`.
+
+Algorithms preserve the original request queue and service every request exactly once, including duplicate requests and zero-distance services.
+
+An empty queue returns `([], [start_head])`.
+
+### Scheduling behavior
+
+FCFS follows the original arrival order.
+
+SSTF recalculates distances after every request and resolves equal distances using arrival order.
+
+SCAN and C-SCAN service requests at the current head position first. When requests remain behind the current sweep, SCAN travels to the physical boundary before reversing.
+
+C-SCAN counts the full movement to the opposite boundary and continues in the original direction.
+
+Both algorithms stop after servicing the final request.
+
+### Python example
 
 ```python
 from disk_scheduling.runner import run
 
-result = run("C-SCAN", [2, 7, 3], 5, max_track=10, direction="up")
-# Head path [5, 7, 10, 0, 2, 3], total 18, average 6
+result = run(
+    "C-SCAN",
+    [2, 7, 3],
+    5,
+    max_track=10,
+    direction="up"
+)
+
+print(result.head_path)
+print(result.total)
+print(result.average)
 ```
 
-Both pages use `run`. It validates the workload, gives each scheduler a fresh queue and returns a result with `name`, `service_order`, `head_path`, `total` and `average`. A pending implementation returns `None` through the runner and is excluded from charts and rankings.
+Expected output:
 
-## Comparisons and reports
+```text
+[5, 7, 10, 0, 2, 3]
+18
+6.0
+```
 
-Choose a preset comparison or select at least two algorithms under Custom. Select a baseline and enter a queue or load a preset. Run Comparison uses the current inputs for every algorithm. Inspect the chart and expand each algorithm for step calculations. Download CSV saves the metrics table.
+The shared runner validates workloads, provides each scheduler with a fresh queue and returns a result containing the algorithm name, service order, head path, total movement and average movement.
 
-Total movement sums absolute distances between consecutive path entries. Average movement divides by the request count, with zero for an empty queue. Improvement is `100 * (baseline - proposed) / baseline`. Negative values appear as increases. A zero baseline gives N/A. If the chosen baseline is pending, the page identifies the first completed run as the fallback.
+## 6. Comparisons and Reports
 
-To add a preset, copy the Mishra entry in `disk_scheduling/workloads.py` under a unique name. Supply a source URL, requests, start_head, max_track and direction. Use an empty expected dictionary until verified, then map algorithm names to expected averages in cylinders per request. Expected values are reference data only. Add a regression test for each verified example.
+The comparison page evaluates multiple scheduling algorithms using the same workload.
 
-## Checking the ODSA paper
+### Features
 
-[Bhoi, Panda and Faruk (2012), sections 1.2 and 3.1–3.3](https://research.ijcaonline.org/volume40/number11/pxc3877329.pdf) use a fixed queue of equal-priority requests. The tests in `tests/test_scheduling.py` contain the three queues in publication order. To repeat them interactively, use Custom with the four default algorithms, maximum cylinder 180 and the corresponding settings below.
+- Preset and custom algorithm comparisons.
+- Configurable baseline algorithm.
+- Research-based workloads.
+- Total head movement comparison.
+- Average movement comparison.
+- Percentage improvement calculations.
+- Detailed movement calculations.
+- Comparison charts.
+- CSV export.
 
-| Case | Start | Direction | FCFS (FIFO) | SSTF | SCAN | C-SCAN |
-| --- | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | 45 | up | 48 | 35.625 | 38.125 | 42.5 |
-| 2 | 66 | down | 38.875 | 19.5 | 22.75 | 43.875 |
-| 3 | 125 | down | 35.375 | 29.375 | 35.625 | 40.625 |
+### Performance metrics
 
-All twelve computed averages match the published numbers. The tests cover these four schedulers only. Teammate 2 owns the shared paper presets and independent verification.
+**Total head movement**
 
-- The case descriptions omit direction. Figures 5–6, 13–14 and 21–22 show the sweeps above. Full wrap travel reproduces C-SCAN. The paper gives no SSTF tie rule.
-- The paper calls these numbers average seek time. It supplies no conversion from cylinder distance to elapsed seek time. The app reports cylinders per request and makes no transfer-time claim.
-- Case 3 refers to Table 3, printed as Table 1. For ODSA review, section 2.1's direction wording conflicts with the order shown in the flowchart and example. Figure 1's loop accesses request n+1 on its final iteration. Resolve both before implementation.
+The sum of the absolute distances between consecutive positions in the head path.
+
+```text
+Total movement = Σ |current position - previous position|
+```
+
+**Average head movement**
+
+```text
+Average movement = Total movement / Number of requests
+```
+
+An empty request queue produces an average of zero.
+
+**Percentage improvement**
+
+```text
+Improvement = ((Baseline - Proposed) / Baseline) × 100
+```
+
+A positive value indicates reduced movement. A negative value indicates increased movement.
+
+A zero baseline produces an unavailable percentage.
+
+Movement is measured in cylinders. The simulator does not convert cylinder movement into physical seek time.
+
+## 7. RAID Simulator
+
+The RAID Simulator is integrated into the main Streamlit application.
+
+It contains four tabs:
+
+- RAID 0
+- RAID 1
+- RAID 5
+- Performance & Reliability
+
+### Supported RAID levels
+
+| Feature | RAID 0 | RAID 1 | RAID 5 |
+| --- | --- | --- | --- |
+| Storage technique | Striping | Mirroring | Distributed parity |
+| Minimum disks | 2 | 2 | 3 |
+| Redundancy | No | Yes | Yes |
+| Single-disk failure tolerance | No | Yes | Yes |
+| Data recovery | No | Mirror rebuild | XOR reconstruction |
+| Usable capacity | N × C | C | (N - 1) × C |
+
+`N` represents the number of disks and `C` represents the capacity of each equal-sized disk.
+
+The RAID 1 implementation mirrors every block across all active disks.
+
+### Features
+
+- Disk configuration.
+- Data block distribution.
+- Disk layout visualization.
+- Disk failure simulation.
+- Degraded operation.
+- Disk replacement and rebuilding.
+- XOR parity calculation.
+- Data reconstruction.
+- Storage efficiency calculations.
+- Performance and reliability comparisons.
+
+### Performance comparison
+
+The simulator compares RAID levels using simulated disk operations, usable capacity, storage efficiency and availability after failure.
+
+Operation counts represent the work performed by the simulation. They do not represent physical disk speeds or measured execution times.
+
+For detailed explanations, examples and standalone execution commands, see the [RAID documentation](RAID/README.md).
+
+## 8. Research and Verification
+
+The project includes workloads and regression tests based on published disk scheduling examples.
+
+### ODSA research paper
+
+[Bhoi, Panda and Faruk (2012)](https://research.ijcaonline.org/volume40/number11/pxc3877329.pdf)
+
+The following table contains average head movement values in cylinders per request.
+
+| Case | Start | Direction | FCFS | SSTF | SCAN | C-SCAN | ODSA |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 45 | Up | 48 | 35.625 | 38.125 | 42.5 | 24.375 |
+| 2 | 66 | Down | 38.875 | 19.5 | 22.75 | 43.875 | 18.75 |
+| 3 | 125 | Down | 35.375 | 29.375 | 35.625 | 40.625 | 21.25 |
+
+The classical scheduling tests reproduce the twelve baseline averages.
+
+The proposed scheduling tests independently verify the ODSA averages.
+
+To reproduce the baseline results interactively, use a maximum cylinder of 180 and select the directions shown in the table. For cases 2 and 3, change the preset direction to Down.
+
+The following details are important when interpreting the paper:
+
+- The case descriptions omit the movement direction. The directions above follow the corresponding figures.
+- C-SCAN includes the complete wrap movement.
+- The paper does not specify an SSTF tie-breaking rule.
+- The paper describes the results as average seek time, while the simulator reports average cylinder movement.
+- The ODSA description contains inconsistencies between its direction wording, flowchart and examples.
+
+### Elnaas & Sullabi (2024)
+
+The implementation includes published workload examples and regression tests.
+
+One published example reports a total movement of 177, while the path from 53 to 14 to 183 produces 208 cylinders of movement.
+
+The project documents this discrepancy and follows the calculated head movement for that example.
+
+### Research sources
+
+- [Mishra et al.](https://research.ijcaonline.org/volume47/number13/pxc3880298.pdf#page=2)
+- [Research workload examples – arXiv](https://arxiv.org/pdf/1403.0334)
+- [Bhoi, Panda and Faruk – ODSA](https://research.ijcaonline.org/volume40/number11/pxc3877329.pdf)
+- [Elnaas & Sullabi (2024)](https://ijeit.misuratau.edu.ly/index.php/ijeit/article/view/485)
+
+Research workloads and their source links are stored in `disk_scheduling/workloads.py`.
+
+## 9. Project Structure
+
+| File or directory | Purpose |
+| --- | --- |
+| `app.py` | Main application and navigation |
+| `pages/` | Streamlit application pages |
+| `pages/raid_simulator.py` | Integrated RAID simulator |
+| `disk_scheduling/algorithms/` | Scheduling algorithm implementations |
+| `disk_scheduling/runner.py` | Algorithm registry and input validation |
+| `disk_scheduling/compare.py` | Movement calculations and metrics |
+| `disk_scheduling/ui.py` | Shared scheduling interface components |
+| `disk_scheduling/plots.py` | Scheduling visualizations |
+| `disk_scheduling/workloads.py` | Research workloads and presets |
+| `RAID/` | RAID implementations, interfaces and comparisons |
+| `tests/` | Automated tests |
+| `requirements.txt` | Python dependencies |
+
+## 10. Automated Testing
+
+Run all automated tests from the project root.
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+### Test coverage
+
+| Test file | Tests | Coverage |
+| --- | ---: | --- |
+| `test_app.py` | 1 | Application pages and RAID integration |
+| `test_scheduling.py` | 5 | Classical scheduling algorithms |
+| `test_proposed.py` | 5 | Research-based scheduling algorithms |
+| `test_raid01.py` | 14 | Shared drive, RAID 0 and RAID 1 |
+| `test_raid5.py` | 13 | RAID 5, recovery and comparison charts |
+| **Total** | **38** | |
+
+The test suite covers algorithm correctness, published examples, input validation, queue integrity, data distribution, disk failures, recovery and application integration.
+
+## 11. Team Contributions
+
+| Team member | Responsibilities |
+| --- | --- |
+| Teammate 1 | Classical scheduling algorithms, shared runner, application navigation and comparison tools |
+| Teammate 2 | Advanced scheduling algorithms, research workloads, experimental comparisons and verification |
+| Teammate 3 – Abdulkader Jalal | Shared drive model, RAID 0, RAID 1, performance measurement, RAID interfaces, automated testing, documentation and final RAID application integration |
+| Teammate 4 – Elif Sena Akdogan | RAID 5, distributed parity, degraded reads, disk reconstruction, RAID 5 interface, shared RAID support, comparison charts and automated testing |
+
+## 12. Simulation Limitations
+
+- Disk scheduling calculations measure cylinder movement.
+- RAID storage is simulated using in-memory Python objects.
+- RAID performance is evaluated using simulated disk operation counts.
+- Physical disk latency, hardware throughput and operating system caching are outside the simulation.
+- Disk failures and recovery are simulated without accessing physical storage devices.
+
+## 13. Educational Objectives
+
+The project demonstrates:
+
+- How scheduling algorithms affect disk head movement.
+- How scheduling strategies perform under different workloads.
+- How RAID distributes and protects data.
+- The relationship between storage capacity, performance and reliability.
+- How redundant storage systems recover from disk failures.
+- How published algorithm results can be evaluated through simulation.

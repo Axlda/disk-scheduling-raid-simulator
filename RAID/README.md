@@ -1,158 +1,164 @@
 # RAID Simulator
 
-The RAID Simulator is part of the CS307 Operating Systems project. It demonstrates how different RAID levels distribute data, manage storage capacity, handle disk failures, and recover lost data.
+Part of the CS307 Operating Systems project.
 
-The simulator is implemented in Python using simulated drives, integer data blocks, Matplotlib, and Streamlit.
+The RAID simulator demonstrates how RAID 0, RAID 1 and RAID 5 distribute data across multiple disks and respond to disk failures.
 
-## 1. Implemented RAID Levels
+It provides interactive simulations, storage efficiency calculations, performance comparisons and data recovery demonstrations.
 
-| Feature | RAID 0 | RAID 1 | RAID 5 |
-| --- | --- | --- | --- |
-| Storage technique | Striping | Mirroring | Striping with distributed parity |
-| Minimum drives | 2 | 2 | 3 |
-| Data redundancy | No | Yes | Yes |
-| Single-drive failure tolerance | No | Yes | Yes |
-| Degraded reads | No | Yes | Yes |
-| Drive replacement | Unsupported | Supported | Supported |
-| Data reconstruction | Unsupported | Mirroring | XOR parity |
+## 1. Implemented Features
 
-## 2. Project Structure
+- Shared drive model.
+- RAID 0 data striping.
+- RAID 1 data mirroring.
+- RAID 5 distributed XOR parity.
+- Disk failure simulation.
+- Degraded operation.
+- Disk replacement and rebuilding.
+- Data reconstruction.
+- Storage efficiency calculations.
+- Disk operation counting.
+- Performance and reliability comparisons.
+- Interactive Streamlit interfaces.
+- Integration with the main application.
+- Automated testing.
 
-| File | Description |
+## 2. File Structure
+
+| File | Purpose |
 | --- | --- |
-| `drive.py` | Shared simulated drive model |
-| `raid0.py` | RAID 0 striping and failure handling |
-| `raid1.py` | RAID 1 mirroring, replacement and rebuild |
-| `raid5.py` | RAID 5 distributed parity and reconstruction |
-| `raid5_ui.py` | Standalone RAID 5 Streamlit interface |
-| `plots.py` | Storage capacity and availability comparison charts |
-| `performance.py` | Performance comparison using drive operation counts |
-| `../tests/test_raid01.py` | Automated tests for the shared drive, RAID 0 and RAID 1 |
-| `../tests/test_raid5.py` | Automated RAID 5 and comparison chart tests |
-| `raid01_ui.py` | Interactive Streamlit interface for RAID 0 and RAID 1 |
+| `drive.py` | Shared disk storage and failure model |
+| `raid0.py` | RAID 0 implementation |
+| `raid1.py` | RAID 1 implementation |
+| `raid5.py` | RAID 5 implementation and XOR recovery |
+| `raid01_ui.py` | Interactive RAID 0 and RAID 1 interface |
+| `raid5_ui.py` | Interactive RAID 5 interface |
+| `performance.py` | Disk operation measurement and performance comparison |
+| `comparison_ui.py` | Interactive performance and reliability interface |
+| `plots.py` | RAID comparison charts |
+| `README.md` | RAID documentation |
 
-## 3. Installation
+## 3. Running the Simulator
 
-Run the following commands from the repository root using PowerShell.
+The recommended way to access all RAID features is through the main application.
 
-Create a virtual environment:
-
-```powershell
-py -m venv .venv
-```
-
-Activate the virtual environment:
+From the repository root, activate the virtual environment.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the required dependencies:
+Install the dependencies if necessary.
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
+Start the application.
+
+```powershell
+python -m streamlit run app.py
+```
+
+Select **RAID Simulator** from the sidebar.
+
+The page contains four tabs.
+
+| Tab | Purpose |
+| --- | --- |
+| RAID 0 | Data striping and failure simulation |
+| RAID 1 | Data mirroring, replacement and rebuilding |
+| RAID 5 | Distributed parity and data reconstruction |
+| Performance & Reliability | Capacity, disk operations and failure comparisons |
+
 ## 4. Shared Drive Model
 
-The `Drive` class represents an individual simulated disk.
+The `Drive` class represents a simulated physical disk.
 
-Each drive contains:
+```python
+from RAID.drive import Drive
 
-- A fixed storage capacity measured in blocks.
-- A list of data blocks.
-- A failure state.
-- Read and write operations.
-- Block index validation.
+disk = Drive(4)
+```
 
-Empty blocks are represented by `None`, allowing zero to be stored as valid data.
+This creates a disk with four block slots.
 
-### Available methods
+Initial state:
+
+```text
+[None, None, None, None]
+```
+
+Each slot stores an integer. An empty slot contains `None`, allowing zero to be stored as valid data.
+
+### Available operations
 
 | Method | Description |
 | --- | --- |
-| `Drive(capacity)` | Creates a simulated drive |
+| `Drive(capacity)` | Creates a disk with a fixed capacity |
 | `write(index, value)` | Stores a value in a block |
-| `read(index)` | Returns the stored value |
-| `fail()` | Simulates a drive failure |
+| `read(index)` | Reads a stored value |
+| `fail()` | Marks the disk as failed |
 
 ### Example
 
 ```python
 from RAID.drive import Drive
 
-drive = Drive(4)
+disk = Drive(4)
 
-drive.write(0, 25)
+disk.write(0, 25)
+disk.write(1, 50)
 
-print(drive.blocks)
-print(drive.read(0))
+print(disk.blocks)
+print(disk.read(0))
 ```
 
 Expected output:
 
 ```text
-[25, None, None, None]
+[25, 50, None, None]
 25
 ```
 
-A failed drive rejects subsequent read and write operations.
+After calling `disk.fail()`, read and write operations raise a `RuntimeError`.
 
-## 5. Shared RAID Interface
+## 5. RAID 0 – Striping
 
-All three RAID levels support a common array creation interface.
+RAID 0 distributes consecutive data blocks across multiple disks.
 
-```python
-create_array(drives)
-```
+It provides full storage utilization without redundancy.
 
-| Method | Description |
-| --- | --- |
-| `write(data)` | Appends data blocks to the array |
-| `read(block)` | Reads a logical data block |
-| `fail(index)` | Simulates a disk failure |
-| `replace(index, drive)` | Installs a replacement drive |
-| `rebuild(index)` | Reconstructs data on a replacement drive |
-| `status()` | Returns array information and recovery state |
+### Characteristics
 
-RAID 0 explicitly rejects replacement and rebuild operations because it has no redundant data.
+- Minimum of two disks.
+- Data is distributed across disks.
+- No duplicate data or parity.
+- Full storage efficiency for equal-sized disks.
+- A single disk failure makes the array unavailable.
+- Data rebuilding is unsupported.
 
-Disk and block indexes start at zero.
+### Data distribution example
 
-## 6. RAID 0 - Striping
-
-RAID 0 distributes consecutive data blocks across multiple drives.
-
-It provides high storage efficiency because each data block is stored once. A single disk failure makes the entire array unavailable.
-
-### Usable capacity
+Input:
 
 ```text
-Usable capacity = Number of drives × Smallest drive capacity
+10, 20, 30, 40, 50, 60
 ```
 
-### Example distribution
-
-Input data:
-
-```text
-[10, 20, 30, 40]
-```
-
-| Block position | Drive 0 | Drive 1 |
-| --- | --- | --- |
+| Block index | Disk 0 | Disk 1 |
+| --- | ---: | ---: |
 | 0 | 10 | 20 |
 | 1 | 30 | 40 |
+| 2 | 50 | 60 |
 
-### Running RAID 0
+### Storage capacity
 
-Start Python from the repository root:
-
-```powershell
-python
+```text
+Usable capacity = Number of disks × Smallest disk capacity
 ```
 
-Run the following Python code:
+### Python example
 
 ```python
 from RAID.drive import Drive
@@ -179,34 +185,65 @@ Expected output:
 False
 ```
 
-## 7. RAID 1 - Mirroring
+The array becomes unavailable because RAID 0 has no redundant copy of the missing data.
 
-RAID 1 stores identical copies of data across all active mirrors.
+## 6. RAID 1 – Mirroring
 
-When a disk fails, the remaining working mirrors continue serving read and write operations. A replacement disk can be rebuilt using a surviving copy.
+RAID 1 stores identical copies of data across multiple disks.
 
-### Usable capacity
+If a disk fails, the remaining active mirrors continue providing access to the data.
+
+### Characteristics
+
+- Minimum of two disks.
+- Identical data stored on active mirrors.
+- Continued operation after a single disk failure.
+- Support for disk replacement.
+- Support for mirror rebuilding.
+- Recovery while at least one complete active mirror survives.
+
+### Data distribution example
+
+Input:
 
 ```text
-Usable capacity = Smallest drive capacity
+10, 20, 30, 40
 ```
 
-### Example distribution
-
-| Block position | Drive 0 | Drive 1 |
-| --- | --- | --- |
+| Block index | Disk 0 | Disk 1 |
+| --- | ---: | ---: |
 | 0 | 10 | 10 |
 | 1 | 20 | 20 |
 | 2 | 30 | 30 |
 | 3 | 40 | 40 |
 
-### Running RAID 1
+### Storage capacity
+
+```text
+Usable capacity = Smallest disk capacity
+```
+
+With two equal-sized disks, storage efficiency is 50%.
+
+This implementation mirrors all data across every active disk. With three equal-sized disks, storage efficiency is approximately 33.33%.
+
+### Failure and recovery process
+
+1. Write data to the array.
+2. Simulate a disk failure.
+3. Continue reading from a surviving mirror.
+4. Install an empty replacement disk.
+5. Rebuild the replacement using a surviving mirror.
+6. Restore the array to a healthy state.
+
+### Python example
 
 ```python
 from RAID.drive import Drive
 from RAID.raid1 import create_array
 
-array = create_array([Drive(4), Drive(4)])
+drives = [Drive(4), Drive(4)]
+array = create_array(drives)
 
 array.write([10, 20, 30])
 
@@ -239,131 +276,231 @@ healthy
 40
 ```
 
-The final read verifies that the rebuilt drive can independently provide the stored data after the other drive fails.
+The final read demonstrates that the rebuilt disk contains the complete data.
 
-### Running the RAID 0 and RAID 1 Interface
+## 7. RAID 5 – Distributed Parity
 
-The interactive Streamlit interface supports:
+RAID 5 distributes data and parity blocks across multiple disks.
 
-- RAID level selection.
-- Disk count and capacity configuration.
-- Data input and visualization.
-- Disk failure simulation.
-- Disk replacement and rebuilding for RAID 1.
-- Storage capacity and recovery status.
-- Simulation reset.
+Parity is calculated using the XOR operation and rotates between disks.
 
-Run the following command from the repository root:
+When a single disk fails, the missing blocks can be reconstructed using the surviving blocks and parity information.
 
-```powershell
-python -m streamlit run RAID/raid01_ui.py --server.port 8503
-```
+### Characteristics
 
-Open http://localhost:8503 in your browser.
-
-## 8. RAID 5 - Distributed Parity
-
-RAID 5 distributes data and parity blocks across multiple drives.
-
-Parity is calculated using the XOR operation and rotates between drives. When a single disk fails, its missing blocks can be reconstructed using the surviving blocks in each stripe.
-
-### Features
-
-- Data striping.
+- Minimum of three disks.
+- Distributed data striping.
 - Rotating XOR parity.
-- Single-disk failure simulation.
+- Single-disk failure tolerance.
 - Degraded reads.
-- Drive replacement.
-- Data reconstruction.
-- Shared drive interface.
-- Interactive standalone Streamlit demo.
+- Disk replacement and reconstruction.
+- Support for partial stripes.
+- Two simultaneous disk failures make the array unrecoverable.
 
-### Usable capacity
+### Parity calculation
 
-For equal-sized drives:
+Consider two data blocks:
 
 ```text
-Usable capacity = (Number of drives - 1) × Drive capacity
+A = 10
+B = 20
 ```
 
-### Running the RAID 5 Python demo
+Parity is calculated using XOR.
 
-Exit the Python interpreter using `exit()` before running terminal commands.
-
-```powershell
-python RAID/raid5.py
+```text
+P = A XOR B
+P = 10 XOR 20
+P = 30
 ```
 
-### Running the RAID 5 interface
+If block A is lost, it can be reconstructed using B and P.
 
-```powershell
-python -m streamlit run RAID/raid5_ui.py --server.port 8502
+```text
+A = B XOR P
+A = 20 XOR 30
+A = 10
 ```
 
-Open the local URL displayed in the terminal.
+### Example stripe layout
 
-The interface allows users to configure disks, enter data, inspect parity calculations, simulate a disk failure, and reconstruct missing blocks.
+| Stripe | Disk 0 | Disk 1 | Disk 2 |
+| --- | --- | --- | --- |
+| 0 | Data A | Data B | Parity |
+| 1 | Data C | Parity | Data D |
+| 2 | Parity | Data E | Data F |
 
-## 9. Performance Comparison
+The parity location rotates to distribute parity storage across disks.
 
-The performance experiment compares the number of simulated drive operations required to store the same workload across RAID 0, RAID 1 and RAID 5.
+### Storage capacity
 
-The `CountingDrive` class extends the shared `Drive` class and records successful read and write operations.
+For equal-sized disks:
+
+```text
+Usable capacity = (Number of disks - 1) × Disk capacity
+```
+
+### Interactive demonstration
+
+1. Select the RAID 5 tab.
+2. Configure the number of disks.
+3. Enter integer data blocks.
+4. Inspect the generated stripe and parity layout.
+5. Select a disk to fail.
+6. Simulate the failure.
+7. Inspect the reconstructed blocks.
+
+The interactive demonstration uses `create_raid5()` and `recover_disk()`.
+
+The RAID 5 backend also supports the shared drive interface through `create_array(drives)` for programmatic simulations, degraded reads, replacement and rebuilding.
+
+## 8. Common RAID Interface
+
+The RAID implementations provide a shared array interface.
+
+| Method | Description |
+| --- | --- |
+| `create_array(drives)` | Creates a RAID array |
+| `write(data)` | Appends integer data blocks |
+| `read(block)` | Reads a logical block |
+| `fail(index)` | Simulates a disk failure |
+| `status()` | Returns array information and recovery state |
+| `replace(index, drive)` | Installs a replacement disk |
+| `rebuild(index)` | Reconstructs missing data |
+
+Disk indexes and logical block indexes start at zero.
+
+Replacement and rebuilding are supported by RAID 1 and RAID 5. RAID 0 cannot reconstruct lost data.
+
+## 9. Interactive RAID 0 and RAID 1 Interface
+
+The RAID 0 and RAID 1 simulators provide independent simulation states.
+
+### Configuration
+
+- Number of disks from 2 to 8.
+- Capacity from 1 to 64 blocks per disk.
+- Integer data blocks from 0 to 255.
+- Comma-separated or space-separated input.
+
+### Available actions
+
+- Write data.
+- View disk layouts.
+- Inspect logical data.
+- Simulate disk failure.
+- Replace a failed RAID 1 disk.
+- Rebuild a RAID 1 disk.
+- Reset the simulation.
+
+Changing the disk configuration starts a new simulation.
+
+The interface preserves the current array between Streamlit interactions while the configuration remains unchanged.
+
+## 10. Performance and Reliability
+
+The performance module measures simulated physical disk operations for each RAID level.
+
+A counting drive records the number of read and write operations performed by the RAID implementation.
 
 ### Experimental configuration
 
 | Parameter | Value |
 | --- | --- |
-| Number of drives | 3 |
-| Capacity per drive | 4 blocks |
+| Number of disks | 3 |
+| Blocks per disk | 4 |
 | Total physical capacity | 12 blocks |
-| Input data | [10, 20, 30, 40] |
-| Logical blocks written | 4 |
+| Input data | 10, 20, 30, 40 |
+| Simulated failed disk | Disk 0 |
 
-### Running the performance comparison
+### Disk operation comparison
 
-```powershell
-python -m RAID.performance
-```
+The following results represent the operations required to write the sample workload to healthy arrays.
 
-### Expected results
-
-| RAID level | Drive reads | Drive writes | Total operations |
+| RAID level | Reads | Writes | Total operations |
 | --- | ---: | ---: | ---: |
 | RAID 0 | 0 | 4 | 4 |
 | RAID 1 | 0 | 12 | 12 |
 | RAID 5 | 8 | 8 | 16 |
 
-The program generates a comparison chart named `raid_performance.png` in the working directory.
+Verification reads are excluded from these measurements.
 
-### Results interpretation
+RAID 0 performs the fewest operations because each block is written once.
 
-- RAID 0 requires the fewest operations because each data block is written once.
-- RAID 1 requires additional writes to maintain identical copies across all three drives.
-- RAID 5 requires additional reads and writes to calculate and update parity.
+RAID 1 writes every block to all three mirrors.
 
-These results represent the operation overhead of the current simulation. Actual hardware throughput, parallel disk access and physical disk latency are outside the scope of this measurement.
+RAID 5 performs additional reads and writes to maintain parity in the current implementation.
 
-## 10. Storage Capacity and Reliability
+### Storage efficiency
 
-The following comparison uses three drives with four blocks each.
+```text
+Storage efficiency = (Usable capacity / Physical capacity) × 100
+```
 
-| Metric | RAID 0 | RAID 1 | RAID 5 |
+| RAID level | Physical capacity | Usable capacity | Efficiency |
 | --- | ---: | ---: | ---: |
-| Total physical capacity | 12 | 12 | 12 |
-| Usable capacity | 12 | 4 | 8 |
-| Storage efficiency | 100% | 33.33% | 66.67% |
-| Available after one failure | No | Yes | Yes |
-| Recovery supported | No | Yes | Yes |
-| Maximum tolerated drive failures | 0 | 2 | 1 |
+| RAID 0 | 12 | 12 | 100% |
+| RAID 1 | 12 | 4 | 33.33% |
+| RAID 5 | 12 | 8 | 66.67% |
 
-The RAID 1 implementation mirrors every block across all active drives, allowing a three-drive array to tolerate up to two failed drives while one complete mirror survives.
+### Reliability after one disk failure
 
-The `plots.py` module provides comparison charts for usable capacity and data availability.
+| RAID level | Available | Recovery state |
+| --- | --- | --- |
+| RAID 0 | No | Unrecoverable |
+| RAID 1 | Yes | Degraded |
+| RAID 5 | Yes | Degraded |
 
-## 11. Automated Testing
+The Performance & Reliability tab allows users to compare the RAID levels and simulate a disk failure to observe its effect on availability.
 
-The project uses Python's built-in `unittest` framework to verify simulator behavior.
+The operation counts describe the healthy write workload. The failure simulation demonstrates reliability separately.
+
+### Measurement limitations
+
+The performance model counts simulated disk operations.
+
+It does not measure:
+
+- Physical disk speed.
+- Execution time.
+- Hardware throughput.
+- Actual disk latency.
+- Hardware-level parallelism.
+- Operating system caching.
+
+The results demonstrate implementation overhead and storage trade-offs.
+
+## 11. Standalone Execution
+
+Individual RAID components can also be executed independently from the repository root.
+
+### RAID 0 and RAID 1 interface
+
+```powershell
+python -m streamlit run RAID/raid01_ui.py --server.port 8503
+```
+
+### RAID 5 interface
+
+```powershell
+python -m streamlit run RAID/raid5_ui.py --server.port 8502
+```
+
+### Performance and reliability interface
+
+```powershell
+python -m streamlit run RAID/comparison_ui.py --server.port 8504
+```
+
+### Performance measurement script
+
+```powershell
+python -m RAID.performance
+```
+
+The performance script generates the comparison image `raid_performance.png`.
+
+## 12. Automated Testing
 
 ### RAID 0 and RAID 1 tests
 
@@ -371,16 +508,9 @@ The project uses Python's built-in `unittest` framework to verify simulator beha
 python -m unittest discover -s tests -p "test_raid01.py" -v
 ```
 
-| Test group | Number of tests |
-| --- | ---: |
-| Shared drive | 3 |
-| RAID 0 | 5 |
-| RAID 1 | 6 |
-| Total | 14 |
+These 14 tests cover:
 
-The tests cover:
-
-- Data storage and retrieval.
+- Drive reading and writing.
 - Invalid block indexes.
 - Failed drive access.
 - Data striping.
@@ -388,9 +518,9 @@ The tests cover:
 - Storage capacity limits.
 - Data mirroring.
 - Degraded reads.
-- Drive replacement.
+- Disk replacement.
 - Mirror rebuilding.
-- Complete drive failure.
+- Complete disk failure.
 
 ### RAID 5 tests
 
@@ -398,7 +528,26 @@ The tests cover:
 python -m unittest discover -s tests -p "test_raid5.py" -v
 ```
 
-The RAID 5 tests cover parity calculations, degraded reads, partial stripes, disk replacement, reconstruction, input validation and comparison charts.
+These 13 tests cover:
+
+- Parity calculations.
+- Data distribution.
+- Partial stripes.
+- Degraded reads.
+- Disk replacement.
+- Data reconstruction.
+- Multiple disk failures.
+- Input validation.
+- Comparison charts.
+- Compatibility with the original demonstration functions.
+
+### Application integration tests
+
+```powershell
+python -m unittest discover -s tests -p "test_app.py" -v
+```
+
+The application tests verify Streamlit page loading and integrated RAID functionality.
 
 ### Run all project tests
 
@@ -406,19 +555,33 @@ The RAID 5 tests cover parity calculations, degraded reads, partial stripes, dis
 python -m unittest discover -s tests -v
 ```
 
-## 12. Running the Main Application
+The complete project test suite contains 38 automated tests, including 27 dedicated RAID tests.
 
-```powershell
-python -m streamlit run app.py
-```
+## 13. RAID Comparison Summary
 
-The main application includes disk scheduling simulation, algorithm comparisons and a preview of the RAID simulator controls.
+| Feature | RAID 0 | RAID 1 | RAID 5 |
+| --- | --- | --- | --- |
+| Minimum disks | 2 | 2 | 3 |
+| Data striping | Yes | No | Yes |
+| Mirroring | No | Yes | No |
+| Distributed parity | No | No | Yes |
+| Redundancy | No | Yes | Yes |
+| Single-disk failure tolerance | No | Yes | Yes |
+| Degraded operation | No | Yes | Yes |
+| Data rebuilding | No | Yes | Yes |
+| Storage efficiency | 100% | 1/N | (N-1)/N |
 
-Full integration of the RAID operations into the main Streamlit page is pending.
+The efficiency formulas assume equal-sized disks and the project's full-mirroring RAID 1 implementation.
 
-## 13. Contributions
+RAID 0 prioritizes storage utilization and low write overhead.
+
+RAID 1 prioritizes redundancy and straightforward recovery.
+
+RAID 5 provides a balance between storage utilization and single-disk failure tolerance, with additional parity processing.
+
+## 14. Contributions
 
 | Team member | Contribution |
 | --- | --- |
-| Abdulkader Jalal | Shared drive model, RAID 0, RAID 1, failure handling, mirror recovery, performance measurement, automated testing, interactive Streamlit interface and documentation |
-| Elif Sena Akdogan | RAID 5 implementation, distributed parity, degraded reads, disk reconstruction, standalone Streamlit interface, shared RAID integration, comparison charts and automated testing |
+| Abdulkader Jalal | Shared drive model, RAID 0, RAID 1, failure handling, mirror recovery, performance measurement, automated testing, interactive interfaces, final application integration and documentation |
+| Elif Sena Akdogan | RAID 5 implementation, distributed parity, degraded reads, disk reconstruction, interactive RAID 5 interface, shared RAID backend support, comparison charts and automated testing |

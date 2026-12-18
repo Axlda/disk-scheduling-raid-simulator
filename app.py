@@ -1,6 +1,10 @@
 import streamlit as st
 
-st.set_page_config(page_title="Disk scheduling & RAID", layout="centered")
+st.set_page_config(
+    page_title="Disk Scheduling & RAID Simulator",
+    page_icon="💾",
+    layout="wide"
+)
 page = st.navigation([
     st.Page("pages/disk_simulator.py", title="Disk Scheduling Simulator"),
     st.Page("pages/comparison.py", title="Comparisons & Reports"),
