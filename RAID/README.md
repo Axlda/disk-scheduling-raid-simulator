@@ -29,6 +29,7 @@ The simulator is implemented in Python using simulated drives, integer data bloc
 | `performance.py` | Performance comparison using drive operation counts |
 | `../tests/test_raid01.py` | Automated tests for the shared drive, RAID 0 and RAID 1 |
 | `../tests/test_raid5.py` | Automated RAID 5 and comparison chart tests |
+| `raid01_ui.py` | Interactive Streamlit interface for RAID 0 and RAID 1 |
 
 ## 3. Installation
 
@@ -240,6 +241,26 @@ healthy
 
 The final read verifies that the rebuilt drive can independently provide the stored data after the other drive fails.
 
+### Running the RAID 0 and RAID 1 Interface
+
+The interactive Streamlit interface supports:
+
+- RAID level selection.
+- Disk count and capacity configuration.
+- Data input and visualization.
+- Disk failure simulation.
+- Disk replacement and rebuilding for RAID 1.
+- Storage capacity and recovery status.
+- Simulation reset.
+
+Run the following command from the repository root:
+
+```powershell
+python -m streamlit run RAID/raid01_ui.py --server.port 8503
+```
+
+Open http://localhost:8503 in your browser.
+
 ## 8. RAID 5 - Distributed Parity
 
 RAID 5 distributes data and parity blocks across multiple drives.
@@ -399,5 +420,5 @@ Full integration of the RAID operations into the main Streamlit page is pending.
 
 | Team member | Contribution |
 | --- | --- |
-| Abdulkader Jalal | Shared drive model, RAID 0, RAID 1, failure handling, mirror recovery, performance measurement, automated testing and documentation |
+| Abdulkader Jalal | Shared drive model, RAID 0, RAID 1, failure handling, mirror recovery, performance measurement, automated testing, interactive Streamlit interface and documentation |
 | Elif Sena Akdogan | RAID 5 implementation, distributed parity, degraded reads, disk reconstruction, standalone Streamlit interface, shared RAID integration, comparison charts and automated testing |
