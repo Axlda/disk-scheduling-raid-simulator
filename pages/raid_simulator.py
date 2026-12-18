@@ -1,20 +1,42 @@
 import streamlit as st
 
-st.title("RAID Simulator")
-st.info("Implementation pending · Configure an example below. Disk actions are disabled.")
-level, count, size = st.columns(3)
-level.selectbox("RAID level", ["RAID 0", "RAID 1", "RAID 5"])
-count.number_input("Number of disks", min_value=2, value=3)
-size.number_input("Capacity per disk (GB)", min_value=1, value=100)
-st.text_area("Data")
-for actions in (["Write data", "Simulate disk failure", "Replace failed disk"],
-                ["Rebuild disk", "Reset simulation"]):
-    for column, action in zip(st.columns(3), actions):
-        column.button(action, disabled=True)
+from RAID.raid01_ui import render_raid01
+from RAID.raid5_ui import render_raid5
+from RAID.comparison_ui import render_comparison
 
-st.subheader("Array overview")
-for column, label in zip(st.columns(3), ["Usable capacity", "Data availability", "Recovery status"]):
-    column.metric(label, "—")
-for title in ["Disk blocks and status", "Data distribution and parity", "RAID performance comparison"]:
-    with st.expander(title):
-        st.caption("Implementation pending")
+
+# main raid simulator page
+st.title("RAID Simulator")
+
+st.write(
+    "Explore data distribution, disk failures, recovery, "
+    "storage efficiency and performance across RAID levels."
+)
+
+# create separate tabs for each simulator
+tab0, tab1, tab5, comparison_tab = st.tabs([
+    "RAID 0",
+    "RAID 1",
+    "RAID 5",
+    "Performance & Reliability"
+])
+
+
+# display raid 0
+with tab0:
+    render_raid01("RAID 0")
+
+
+# display raid 1
+with tab1:
+    render_raid01("RAID 1")
+
+
+# display raid 5
+with tab5:
+    render_raid5()
+
+
+# display comparison charts
+with comparison_tab:
+    render_comparison()
