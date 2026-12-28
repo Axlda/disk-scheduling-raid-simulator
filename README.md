@@ -21,6 +21,7 @@ The entire project is integrated into a single Streamlit application.
 | Python | Simulation logic and algorithms |
 | Streamlit | Interactive graphical interface |
 | Matplotlib | Charts and visualizations |
+| Altair (installed with Streamlit) | Interactive charts on the comparison page |
 | Unittest | Automated testing |
 | Git and GitHub | Version control and collaboration |
 
@@ -190,6 +191,10 @@ For two or three algorithms, **Start comparison** moves all heads at the same si
 
 The report includes movement totals, averages, baseline changes, Matplotlib charts, detailed calculations, all research workloads and CSV export.
 
+**All workloads** runs the selected algorithms on every research workload. Choose which workloads to include, and the table and bar chart both follow. Hover over a bar to see its workload, algorithm and total movement.
+
+**Head position explorer** compares ODSA with Elnaas & Sullabi (2024) on the current queue and direction, whichever algorithms are selected above. Move the slider to try another starting head and see which total is shorter. The line chart shows both totals from every starting head, with a vertical line at the slider position. Disks with 5,000 or more cylinders are sampled at even intervals. The slider leaves the page inputs and the animation unchanged.
+
 ### Performance metrics
 
 **Total head movement**
@@ -321,6 +326,8 @@ Research workloads and their source links are stored in `disk_scheduling/workloa
 | `disk_scheduling/animation.py`, `disk_scheduling/track.js` | Shared controls, live metrics and disk track |
 | `disk_scheduling/university.py` | Synthetic file requests, original queue and completed scheduling results |
 | `disk_scheduling/plots.py` | Scheduling visualizations |
+| `disk_scheduling/multi_workload.py` | Totals and interactive chart for all research workloads |
+| `disk_scheduling/head_explorer.py` | ODSA and Elnaas & Sullabi totals from every starting head |
 | `disk_scheduling/workloads.py` | Research workloads and presets |
 | `RAID/` | RAID models, standalone demos and performance comparisons |
 | `RAID/experiment.py`, `RAID/visualization.py`, `RAID/drives.js` | Recorded operations, verification and shared interactive drive cards |
@@ -346,7 +353,8 @@ python -m unittest discover -s tests -v
 | `test_raid01.py` | 14 | Shared drive, RAID 0 and RAID 1 |
 | `test_raid5.py` | 13 | RAID 5, recovery and comparison charts |
 | `test_interactive.py` | 10 | Synchronized comparisons, drive traces, verification and complete scenario |
-| **Total** | **56** | |
+| `test_comparison_page.py` | 9 | Workload filter, head position explorer and their charts |
+| **Total** | **65** | |
 
 The test suite covers algorithm correctness, published examples, input validation, queue integrity, data distribution, disk failures, recovery and application integration.
 

@@ -5,6 +5,7 @@ import streamlit as st
 
 from disk_scheduling import ui, animation
 from disk_scheduling.compare import difference, interpretation
+from disk_scheduling.head_explorer import head_totals, plot_heads, position_step, totals_at, verdict
 from disk_scheduling.timeline import Comparison
 from disk_scheduling.university import MAXIMUM
 from disk_scheduling.plots import plot_paths, plot_totals
@@ -131,6 +132,37 @@ for name, result in results.items():
         ui.details(result)
 
 st.subheader("All workloads")
-workload_rows = workload_totals(list(results))
-st.table(workload_rows)
-st.pyplot(plot_workloads(workload_rows, list(results)))
+chosen = st.multiselect("Workloads", list(WORKLOADS), list(WORKLOADS), key="workload_filter")
+if chosen:
+    workload_rows = workload_totals(list(results), chosen)
+    st.table(workload_rows)
+    st.altair_chart(plot_workloads(workload_rows, list(results)), width="stretch")
+else:
+    st.info("Select at least one workload to compare.")
+
+
+@st.fragment
+def explore_heads():
+    start, maximum, direction = state.start_head, state.max_track, state.direction
+    st.caption("ODSA and Elnaas & Sullabi (2024) on the current queue and direction. "
+               "Moving the slider leaves the inputs above unchanged.")
+    head = 0
+    if maximum:
+        # The key makes the slider start again when the page's head or disk size changes.
+        head = st.slider("Starting head to explore", 0, maximum, start,
+                         key=f"explorer_head_{start}_{maximum}")
+    else:
+        st.caption("This disk has one cylinder, so 0 is the only starting head.")
+    explored = totals_at(queue, head, maximum, direction)
+    for column, (name, total) in zip(st.columns(2), explored.items()):
+        column.metric(f"{name} (cylinders)", f"{total:,}")
+    st.info(verdict(explored, head) if queue else "The queue is empty, so both algorithms tie at 0 cylinders.")
+    step = position_step(maximum)
+    if step > 1:
+        st.caption(f"Large disk: the chart shows one starting head in every {step:,}.")
+    st.altair_chart(plot_heads(head_totals(queue, maximum, direction), head, list(results)),
+                    width="stretch")
+
+
+st.subheader("Head position explorer")
+explore_heads()
