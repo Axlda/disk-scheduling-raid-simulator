@@ -8,19 +8,26 @@ from .runner import run
 from .workloads import WORKLOADS
 
 
-def load_inputs(preset=None):
+def load_inputs(preset=None, prefix=""):
     data = WORKLOADS[preset] if preset else next(iter(WORKLOADS.values()))
-    st.session_state.queue = ", ".join(map(str, data["requests"]))
+    st.session_state[prefix + "queue"] = ", ".join(map(str, data["requests"]))
     for key in ("start_head", "max_track", "direction"):
-        st.session_state[key] = data[key]
+        st.session_state[prefix + key] = data[key]
 
 
-def randomize():
-    maximum = st.session_state.max_track
-    st.session_state.queue = ", ".join(str(random.randint(0, maximum)) for _ in range(10))
+def randomize(prefix=""):
+    maximum = st.session_state[prefix + "max_track"]
+    st.session_state[prefix + "queue"] = ", ".join(str(random.randint(0, maximum)) for _ in range(10))
 
 
-def controls(names, simulation=False):
+def parse_queue(text):
+    try:
+        return [int(value) for value in text.replace(",", " ").split()]
+    except ValueError:
+        raise ValueError("Enter whole cylinder numbers separated by commas or spaces.") from None
+
+
+def controls(names):
     if "queue" not in st.session_state:
         load_inputs()
     text = st.text_input("Request queue", key="queue",
@@ -35,22 +42,15 @@ def controls(names, simulation=False):
     if "C-SCAN" in names:
         st.caption("C-SCAN counts the full wrap between disk boundaries.")
 
-    if simulation:
-        left, middle, right = st.columns(3)
-        submitted = left.button("Run Simulation", type="primary")
-        middle.button("Random queue", on_click=randomize)
-        right.button("Reset", on_click=reset)
-    else:
-        submitted = st.button("Run Comparison", type="primary")
-    if not submitted:
+    if not st.button("Run Comparison", type="primary"):
         st.stop()
-    if not simulation and len(names) < 2:
+    if len(names) < 2:
         st.error("Select at least two algorithms.")
         st.stop()
     try:
-        queue = [int(value) for value in text.replace(",", " ").split()]
-    except ValueError:
-        st.error("Enter whole cylinder numbers separated by commas or spaces.")
+        queue = parse_queue(text)
+    except ValueError as error:
+        st.error(str(error))
         st.stop()
 
     results = {}
@@ -67,11 +67,6 @@ def controls(names, simulation=False):
     if not results:
         st.stop()
     return queue, results
-
-
-def reset():
-    load_inputs()
-    st.session_state.algorithm = "FCFS"
 
 
 def sequence(label, values):

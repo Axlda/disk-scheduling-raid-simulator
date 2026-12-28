@@ -68,15 +68,22 @@ Open the local URL displayed in the terminal, normally:
 
 http://localhost:8501
 
-Use the sidebar to navigate between the three application pages.
+Use the sidebar to navigate between the four application pages.
 
 | Page | Purpose |
 | --- | --- |
-| Disk Scheduling Simulator | Run individual scheduling algorithms |
+| University Server Scenario | Start here for The Assignment Deadline |
+| Disk Scheduling Simulator | Replay an individual scheduling algorithm |
 | Comparisons & Reports | Compare algorithms and export results |
 | RAID Simulator | Simulate RAID levels, disk failures and recovery |
 
 Press `Ctrl+C` in the terminal to stop the application.
+
+### The Assignment Deadline
+
+Generate 6, 12 or 24 university file requests, then continue to scheduling. Try multiple algorithms on the same queue. Completed runs stay in the current Streamlit session until you generate a new queue or restart the scenario. Disk Failure and Final Report are reserved for Part 2. The standalone RAID page remains available.
+
+Both scheduling views use Streamlit 1.52 or later for a lightweight browser component. Play, pause, change speed, step in either direction or jump to the end. The standalone graph updates when paused, stepped or finished. Leaving a page pauses playback. Refreshing the browser starts a new session.
 
 ## 5. Disk Scheduling Simulator
 
@@ -321,6 +328,9 @@ Research workloads and their source links are stored in `disk_scheduling/workloa
 | `disk_scheduling/runner.py` | Algorithm registry and input validation |
 | `disk_scheduling/compare.py` | Movement calculations and metrics |
 | `disk_scheduling/ui.py` | Shared scheduling interface components |
+| `disk_scheduling/playback.py` | Map runner steps to individual requests and track playback time |
+| `disk_scheduling/animation.py`, `track.js` | Shared controls, live metrics and disk track |
+| `disk_scheduling/university.py` | Synthetic file requests, original queue and completed scheduling results |
 | `disk_scheduling/plots.py` | Scheduling visualizations |
 | `disk_scheduling/workloads.py` | Research workloads and presets |
 | `RAID/` | RAID implementations, interfaces and comparisons |
@@ -339,12 +349,13 @@ python -m unittest discover -s tests -v
 
 | Test file | Tests | Coverage |
 | --- | ---: | --- |
-| `test_app.py` | 1 | Application pages and RAID integration |
+| `test_app.py` | 2 | Page navigation, scenario state and RAID integration |
+| `test_playback.py` | 7 | Playback, event identity and university workloads |
 | `test_scheduling.py` | 5 | Classical scheduling algorithms |
 | `test_proposed.py` | 5 | Research-based scheduling algorithms |
 | `test_raid01.py` | 14 | Shared drive, RAID 0 and RAID 1 |
 | `test_raid5.py` | 13 | RAID 5, recovery and comparison charts |
-| **Total** | **38** | |
+| **Total** | **46** | |
 
 The test suite covers algorithm correctness, published examples, input validation, queue integrity, data distribution, disk failures, recovery and application integration.
 
