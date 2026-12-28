@@ -4,6 +4,11 @@ from matplotlib.ticker import MaxNLocator
 COLORS = ["#3054c6", "#a44919", "#087366", "#833fa4", "#be395e", "#887100", "#256982"]
 
 
+def algorithm_colors(names):
+    """Color algorithms by their position in the selection, as the charts below do."""
+    return dict(zip(names, COLORS))
+
+
 def plot_paths(paths):
     """Plot each algorithm's head position at the start and after each step."""
     figure = Figure(figsize=(8, 4), layout="constrained", facecolor="white")
