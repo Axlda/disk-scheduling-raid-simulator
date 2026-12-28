@@ -36,3 +36,27 @@ def movement_steps(result, max_track, direction):
         cumulative += distance
         yield {"Step": step, "Event": " + ".join(events), "From": previous,
                "To": current, "Distance": distance, "Cumulative": cumulative}
+
+
+def difference(baseline, total):
+    change = improvement(baseline, total)
+    if change is None:
+        return "N/A (zero baseline)"
+    if not change:
+        return "0% (equal)"
+    return f"{abs(change):.2f}% " + ("decrease" if change > 0 else "increase")
+
+
+def interpretation(totals, baseline):
+    base = totals[baseline]
+    if len(totals) == 1:
+        return f"{baseline} moved {base:,} cylinders. Run another algorithm to compare."
+    best = min(totals.values())
+    winners = [name for name, value in totals.items() if value == best]
+    if len(totals) == 2 and len(winners) == 1:
+        other = next(n for n in totals if n != baseline)
+        return (f"On this queue, {other} moved {totals[other]:,} cylinders versus "
+                f"{base:,} for {baseline} · {difference(base, totals[other])}.")
+    label = "Tied for lowest movement" if len(winners) > 1 else "Lowest movement"
+    return (f"{label} on this queue · {', '.join(winners)} · {best:,} cylinders · "
+            f"{difference(base, best)} vs. {baseline} ({base:,} cylinders)")

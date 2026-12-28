@@ -1,6 +1,6 @@
 """Run the selected algorithms on every research workload."""
 
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 
 from .runner import run
 from .workloads import WORKLOADS
@@ -21,7 +21,8 @@ def workload_totals(names):
 
 def plot_workloads(rows, names):
     """Grouped bar chart: one group per workload, one bar per algorithm."""
-    fig, ax = plt.subplots(figsize=(10, 4.5))
+    fig = Figure(figsize=(10, 4.5))
+    ax = fig.subplots()
     width = 0.8 / max(len(names), 1)
     for i, name in enumerate(names):
         heights = [row[name] or 0 for row in rows]
