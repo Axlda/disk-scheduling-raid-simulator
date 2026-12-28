@@ -29,17 +29,12 @@ class Trace:
         return cls(result, tuple(queue), maximum, direction, steps)
 
 
-@dataclass
-class Playback:
-    trace: Trace
-    step: int = 0  # Number of completed path events
-    elapsed: float = 0.0  # Display seconds within the next event, at 1x
-    speed: float = 1.0
-    last_tick: float | None = None
+class Transport:
+    """Button actions shared by event playback and the distance clock."""
 
     @property
     def finished(self):
-        return self.step == len(self.trace.steps)
+        return self.step == self.end_step
 
     @property
     def playing(self):
@@ -48,6 +43,42 @@ class Playback:
     @property
     def moving(self):
         return self.playing or self.elapsed > 0
+
+    def play(self, now=None):
+        if not self.finished and not self.playing:
+            self.last_tick = monotonic() if now is None else now
+
+    def pause(self, now=None):
+        self.tick(now)
+        self.last_tick = None
+
+    def set_speed(self, speed, now=None):
+        self.tick(now)
+        self.speed = speed
+
+    def seek(self, step):
+        self.last_tick = None
+        self.elapsed = 0.0
+        self.step = max(0, min(step, self.end_step))
+
+    def previous(self):
+        self.seek(self.step if self.moving else self.step - 1)
+
+    def advance(self):
+        self.seek(self.step + 1)
+
+
+@dataclass
+class Playback(Transport):
+    trace: Trace
+    step: int = 0  # Number of completed path events
+    elapsed: float = 0.0  # Display seconds within the next event, at 1x
+    speed: float = 1.0
+    last_tick: float | None = None
+
+    @property
+    def end_step(self):
+        return len(self.trace.steps)
 
     @property
     def duration(self):
@@ -69,29 +100,6 @@ class Playback:
             elif self.elapsed >= self.duration:
                 # A delayed screen refresh must not skip an entire service.
                 self.elapsed = 0.0
-
-    def play(self, now=None):
-        if not self.finished and not self.playing:
-            self.last_tick = monotonic() if now is None else now
-
-    def pause(self, now=None):
-        self.tick(now)
-        self.last_tick = None
-
-    def set_speed(self, speed, now=None):
-        self.tick(now)
-        self.speed = speed
-
-    def seek(self, step):
-        self.last_tick = None
-        self.elapsed = 0.0
-        self.step = max(0, min(step, len(self.trace.steps)))
-
-    def previous(self):
-        self.seek(self.step if self.moving else self.step - 1)
-
-    def advance(self):
-        self.seek(self.step + 1)
 
     @property
     def event(self):

@@ -3,8 +3,10 @@ from io import StringIO
 
 import streamlit as st
 
-from disk_scheduling import ui
-from disk_scheduling.compare import improvement
+from disk_scheduling import ui, animation
+from disk_scheduling.compare import difference, interpretation
+from disk_scheduling.timeline import Comparison
+from disk_scheduling.university import MAXIMUM
 from disk_scheduling.plots import plot_paths, plot_totals
 from disk_scheduling.runner import ALGORITHMS
 from disk_scheduling.workloads import WORKLOADS
@@ -16,34 +18,87 @@ PRESETS = {
 }
 
 
-def difference(baseline, total):
-    change = improvement(baseline, total)
-    if change is None:
-        return "N/A (zero baseline)"
-    if not change:
-        return "0% (equal)"
-    return f"{abs(change):.2f}% " + ("decrease" if change > 0 else "increase")
+state = st.session_state
+CAMPUS = "University scenario"
 
 
 def select_workload():
-    if st.session_state.workload != "Custom":
-        ui.load_inputs(st.session_state.workload)
+    if state.workload == CAMPUS:
+        state.queue = ", ".join(map(str, state.university.queue))
+        state.start_head, state.max_track, state.direction = state.university.head, MAXIMUM, "up"
+    elif state.workload != "Custom":
+        ui.load_inputs(state.workload)
+
+
+def random_queue():
+    ui.randomize()
+    state.workload = "Custom"
 
 
 st.title("Comparisons & Reports")
-choice = st.selectbox("Comparison", ["Custom", *PRESETS])
-if choice == "Custom":
-    names = st.multiselect("Algorithms", list(ALGORITHMS), default=list(ALGORITHMS)[:4])
-else:
-    names = PRESETS[choice]
-baseline = st.selectbox("Baseline", names)
-preset = st.selectbox("Load workload", ["Custom", *WORKLOADS], key="workload",
-                      on_change=select_workload)
-if preset != "Custom":
-    st.caption(f"[Source]({WORKLOADS[preset]['source']}) · Inputs below are editable.")
+campus = state.get("university")
+workloads = ["Custom", *WORKLOADS]
+if campus and campus.queue:
+    workloads.insert(1, CAMPUS)
+if "comparison_choice" not in state and "comparison_inputs" in state:
+    state.update(state.comparison_inputs)
+    if state.workload not in workloads:
+        state.workload = "Custom"
+    elif state.workload == CAMPUS and state.get("loaded_queue") != (campus.queue, campus.head):
+        select_workload()
 
-queue, results = ui.controls(names)
-ui.sequence("Shared queue", queue)
+with st.container(border=True, key="settings"):
+    choice_col, base_col, load_col = st.columns([1.5, 1, 1.5])
+    choice = choice_col.selectbox("Comparison", ["Custom", *PRESETS], key="comparison_choice")
+    if choice == "Custom":
+        if "comparison_names" not in state:
+            state.comparison_names = list(ALGORITHMS)[:4]
+        names = st.multiselect("Algorithms", list(ALGORITHMS), key="comparison_names")
+    else:
+        names = PRESETS[choice]
+    baseline = base_col.selectbox("Baseline", names, key="comparison_base")
+    preset = load_col.selectbox("Load workload", workloads, key="workload", on_change=select_workload)
+    if preset in WORKLOADS:
+        st.caption(f"[Source]({WORKLOADS[preset]['source']}) · Inputs below are editable.")
+    elif preset == CAMPUS:
+        state.loaded_queue = campus.queue, campus.head
+        st.caption("Editable copy of the university queue. Scenario results stay separate.")
+    # Invalidate playback even if the new input fails validation.
+    signature = (tuple(names), state.get("queue"), state.get("start_head"),
+                 state.get("max_track"), state.get("direction"))
+    if state.get("compare_signature") != signature:
+        state.pop("compare_player", None)
+        state.pop("compare_static", None)
+    queue, results = ui.controls(names)
+    fields = ("comparison_choice", "comparison_names", "comparison_base", "workload",
+              "queue", "start_head", "max_track", "direction")
+    state.comparison_inputs = {k: state[k] for k in fields if k in state}
+    state.compare_signature = (tuple(names), state.queue, state.start_head, state.max_track, state.direction)
+    animated = 2 <= len(results) <= 3
+    with st.container():
+        finish, random, note = st.columns([1.2, 1, 2.8], vertical_alignment="center")
+        complete = finish.button("Show Complete Results" if animated else "Run Comparison",
+                                 key="compare_finish", type="secondary" if animated else "primary")
+        random.button("Random queue", on_click=random_queue)
+        note.caption("Equal simulated speed in cylinders. This is not measured execution time."
+                     if animated else "Select two or three algorithms to animate the comparison.")
+
+if animated:
+    if "compare_player" not in state:
+        state.compare_player = Comparison(results, queue, state.max_track, state.direction)
+    player = state.compare_player
+    if complete:
+        player.seek(player.end_step)
+    animation.compare_tracks(player)
+    if not player.finished:
+        if not player.playing and (player.step or player.elapsed):
+            st.pyplot(plot_paths({n: r.head_path[:player.at(n).step+1] for n, r in results.items()}))
+        st.stop()
+elif complete:
+    state.compare_static = True
+elif not state.get("compare_static"):
+    st.stop()
+
 if baseline not in results:
     baseline = next(iter(results))
     st.info(f"Selected baseline pending. Showing differences relative to {baseline}.")
@@ -58,15 +113,8 @@ rows = [{
 
 st.subheader("Performance")
 st.table(rows)
-if len(results) > 1:
-    best = min(totals.values())
-    winners = [name for name, total in totals.items() if total == best]
-    label = "Tied for lowest movement" if len(winners) > 1 else "Lowest movement"
-    st.success(f"{label} among completed runs · {', '.join(winners)} · "
-               f"{best:,} cylinders · {difference(base, best)} vs. {baseline}")
-else:
-    st.caption("Only one result is available. A ranking requires two or more.")
-
+st.success(interpretation(totals, baseline))
+ui.sequence("Shared queue", queue)
 output = StringIO()
 writer = csv.DictWriter(output, fieldnames=rows[0].keys())
 writer.writeheader()
@@ -83,6 +131,6 @@ for name, result in results.items():
         ui.details(result)
 
 st.subheader("All workloads")
-workload_rows = workload_totals(names)
+workload_rows = workload_totals(list(results))
 st.table(workload_rows)
-st.pyplot(plot_workloads(workload_rows, names))
+st.pyplot(plot_workloads(workload_rows, list(results)))

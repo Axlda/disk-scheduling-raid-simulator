@@ -14,7 +14,7 @@ st.html("""
 .stMain h1 {font-size: 1.85rem; padding: .2rem 0}
 .stMain h2 {font-size: 1.35rem}
 .stMain h3 {font-size: 1.12rem; padding: .1rem 0}
-.stMain .st-key-workload, .stMain .st-key-settings, .stMain .st-key-disk_live_track, .stMain .st-key-campus_live_track,
+.stMain .st-key-comparison_tracks, .stMain .st-key-workload, .stMain .st-key-settings, .stMain .st-key-disk_live_track, .stMain .st-key-campus_live_track,
 .stMain [data-testid="stMetric"] {background: white}
 .stMain [data-testid="stMetricValue"] {font-size: 1.45rem; font-weight: 600}
 .stMain [data-testid="stMetric"] {padding: .5rem .9rem; border-radius: .6rem; border: 1px solid #d9e2ee}
@@ -28,7 +28,7 @@ with st.sidebar:
     st.caption("Storage systems lab")
 
 # Leaving either page suspends its clock, including time spent on other pages.
-for scope, route in (("campus", ""), ("disk", "disk_simulator")):
+for scope, route in (("campus", ""), ("disk", "disk_simulator"), ("compare", "comparison")):
     player = st.session_state.get(scope + "_player")
     if player and player.playing and page.url_path != route:
         player.pause()

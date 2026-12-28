@@ -50,7 +50,7 @@ def prepare(scope, name, queue, head, maximum, direction):
     return state[key]
 
 
-def controls(scope, player):
+def controls(scope, player, *, comparison=False):
     speed_key = scope + "_speed"
     speeds = [0.5, 1.0, 2.0, 4.0]
     state = st.session_state
@@ -58,7 +58,11 @@ def controls(scope, player):
     if speed_key in state and state[speed_key] != player.speed:
         player.set_speed(state[speed_key])
     first, prev, nxt, reset, finish, speed = st.columns([1.4, 1.2, 1, 1.4, 1.8, .85], gap="small")
-    label = "Pause" if player.playing else "Play" if player.step or player.elapsed else "Start Simulation"
+    label = "Start comparison" if comparison else "Start Simulation"
+    if player.playing:
+        label = "Pause"
+    elif player.step or player.elapsed:
+        label = "Play"
     first.button(label, type="primary", key=scope + "_play", disabled=player.finished,
                  on_click=player.pause if player.playing else player.play, width="stretch")
     prev.button("Previous Step", disabled=not (player.step or player.moving),
@@ -67,14 +71,18 @@ def controls(scope, player):
                key=scope + "_next", width="stretch")
     reset.button("Reset Simulation", on_click=player.seek, args=(0,), key=scope + "_reset",
                  width="stretch")
-    finish.button("Show Complete Results", disabled=player.finished, on_click=player.seek,
-                  args=(len(player.trace.steps),), key=scope + "_finish", width="stretch")
+    if comparison:
+        finish.caption("Shared distance clock")
+    else:
+        finish.button("Show Complete Results", disabled=player.finished, on_click=player.seek,
+                      args=(player.end_step,), key=scope + "_finish", width="stretch")
     speed.selectbox("Playback Speed", speeds, speeds.index(player.speed),
                     format_func=lambda value: f"{value:g}×", key=speed_key,
                     label_visibility="collapsed", help="Playback speed")
 
 
-def show_track(scope, player, position, statuses):
+def track_data(player, frame, *, compact=False):
+    position, _, statuses = frame
     trace = player.trace
     pending = Counter(n for n, s in zip(trace.queue, statuses) if s != "Completed")
     done = Counter(n for n, s in zip(trace.queue, statuses) if s == "Completed")
@@ -85,13 +93,14 @@ def show_track(scope, player, position, statuses):
     if player.playing:
         remaining = 1000 * (player.duration - player.elapsed) / player.speed
         position = origin + (target - origin) * player.elapsed / player.duration
-    track(key=scope + "_track", data={
+    return {
+        "compact": compact, "name": trace.result.name, "finished": player.finished,
         "initial": trace.result.head_path[0], "maximum": trace.maximum,
         "origin": origin, "target": target, "position": position, "remaining": remaining,
         "baseDistance": event["Cumulative"] - event["Distance"] if event else 0,
         "completed": statuses.count("Completed"), "count": len(statuses),
         "markers": [(n, pending[n], done[n]) for n in sorted(pending.keys() | done.keys())],
-    })
+    }
 
 
 def simulate(scope, player, request_table=None):
@@ -103,12 +112,12 @@ def simulate(scope, player, request_table=None):
             player.tick()
             if player.finished:
                 st.rerun()  # Remove the timer and render final results once.
-        position, _, statuses = player.frame()
+        frame = player.frame()
         with st.container(border=True, key=scope + "_live_track"):
-            show_track(scope, player, position, statuses)
+            track(key=scope + "_track", data=track_data(player, frame))
             st.markdown(f"**Step {player.step} / {len(player.trace.steps)}** · {explain(player)}")
         if request_table:
-            request_table(statuses)
+            request_table(frame[2])
 
     live()
     if player.finished:
@@ -118,3 +127,34 @@ def simulate(scope, player, request_table=None):
         average.metric("Cylinders per request", f"{result.average:,.3f}")
         count.metric("Requests serviced", len(result.service_order))
         ui.sequence("Service order", result.service_order)
+
+
+def compare_tracks(player):
+    controls("compare", player, comparison=True)
+
+    @st.fragment(run_every=0.3 if player.playing else None)
+    def live():
+        if player.playing:
+            player.tick()
+            if player.finished:
+                st.rerun()
+        with st.container(border=True, key="comparison_tracks"):
+            tracks = []
+            for name in player.traces:
+                view = player.at(name)
+                row = track_data(view, view.frame(), compact=True)
+                # Supply path events for interpolation between Python updates.
+                if player.playing:
+                    row["path"] = [
+                        (s["From"], s["To"], s["Cumulative"], s["request"] is not None)
+                        for s in view.trace.steps[view.step:]
+                    ]
+                tracks.append(row)
+            track(key="comparison_track", data={
+                "tracks": tracks, "distance": player.distance,
+                "rate": player.rate * player.speed if player.playing else 0,
+            })
+            st.caption(f"Event {player.step} of {player.end_step}  ·  Blue pending  ·  Green serviced  ·  "
+                       "Orange head  ·  Dashed start")
+
+    live()

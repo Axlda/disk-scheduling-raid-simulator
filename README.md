@@ -81,9 +81,14 @@ Press `Ctrl+C` in the terminal to stop the application.
 
 ### The Assignment Deadline
 
-Generate 6, 12 or 24 university file requests, then continue to scheduling. Try multiple algorithms on the same queue. Completed runs stay in the current Streamlit session until you generate a new queue or restart the scenario. Disk Failure and Final Report are reserved for Part 2. The standalone RAID page remains available.
+1. **Incoming Requests** generates 6, 12 or 24 requests on a 200-cylinder disk. Every queue includes at least three uploads.
+2. **Disk Scheduling** replays each selected algorithm on the unchanged queue. Finish a run to save its results.
+3. **Disk Failure** uses the first three or four uploads on a separate three-drive array with four slots per drive. Each assignment occupies one integer block containing its request number. Store the files, fail a drive and attempt retrieval. Replace and rebuild where possible, or try another level with the same files. Scheduling does not control RAID placement.
+4. **Final Report** compares completed schedules against the first run and shows each trial with a retrieval attempt, including the latest read and verified or unattempted recovery. Download both tables as CSV.
 
-Both scheduling views use Streamlit 1.52 or later for a lightweight browser component. Play, pause, change speed, step in either direction or jump to the end. The standalone graph updates when paused, stepped or finished. Leaving a page pauses playback. Refreshing the browser starts a new session.
+Changing RAID levels starts a fresh trial and keeps completed trials. Generating a new queue or restarting clears the scenario. The standalone simulators keep independent state.
+
+Scheduling views use Streamlit 1.52 or later for a lightweight browser component. Play, pause, change speed, step in either direction or jump to the end. The standalone graph updates when paused, stepped or finished. Leaving a page pauses playback. Refreshing the browser starts a new session.
 
 ## 5. Disk Scheduling Simulator
 
@@ -179,19 +184,11 @@ The shared runner validates workloads, provides each scheduler with a fresh queu
 
 ## 6. Comparisons and Reports
 
-The comparison page evaluates multiple scheduling algorithms using the same workload.
+Choose a preset or a custom group, a baseline and a queue. Load a research example, generate random requests or copy the current university workload. Editing the copy leaves the scenario intact.
 
-### Features
+For two or three algorithms, **Start comparison** moves all heads at the same simulated speed. Each track stops at its actual total distance. Manual steps visit the combined movement events, including duplicate services with zero travel. **Show Complete Results** skips playback. For larger groups, **Run Comparison** goes directly to the results.
 
-- Preset and custom algorithm comparisons.
-- Configurable baseline algorithm.
-- Research-based workloads.
-- Total head movement comparison.
-- Average movement comparison.
-- Percentage improvement calculations.
-- Detailed movement calculations.
-- Comparison charts.
-- CSV export.
+The report includes movement totals, averages, baseline changes, Matplotlib charts, detailed calculations, all research workloads and CSV export.
 
 ### Performance metrics
 
@@ -247,20 +244,11 @@ It contains four tabs:
 
 `N` represents the number of disks and `C` represents the capacity of each equal-sized disk.
 
-The RAID 1 implementation mirrors every block across all active disks.
+Set the drive count and blocks per drive to initialize an empty array. Changing either resets that tab. Enter integer blocks from 0 to 255 and choose **Write data** to append. RAID 1 copies each block to all active mirrors. RAID 5 rotates purple parity blocks and treats empty slots as zero in XOR. Expand the parity calculation to inspect a stripe.
 
-### Features
+Choose a drive, simulate failure and read a logical block. A degraded read leaves the failed drive offline. On a recoverable array, select the failed drive, replace it and start the rebuild. RAID 0 requires a fresh array or an external backup.
 
-- Disk configuration.
-- Data block distribution.
-- Disk layout visualization.
-- Disk failure simulation.
-- Degraded operation.
-- Disk replacement and rebuilding.
-- XOR parity calculation.
-- Data reconstruction.
-- Storage efficiency calculations.
-- Performance and reliability comparisons.
+Drive cards replay recorded writes after the model finishes. The replay can be skipped. Verification compares the replacement's physical contents and all logical reads with the expected data. Usable capacity includes occupied blocks. **Storage details** shows unallocated blocks and the optional RAID 5 capacity estimate in GB.
 
 ### Performance comparison
 
@@ -329,11 +317,13 @@ Research workloads and their source links are stored in `disk_scheduling/workloa
 | `disk_scheduling/compare.py` | Movement calculations and metrics |
 | `disk_scheduling/ui.py` | Shared scheduling interface components |
 | `disk_scheduling/playback.py` | Map runner steps to individual requests and track playback time |
-| `disk_scheduling/animation.py`, `track.js` | Shared controls, live metrics and disk track |
+| `disk_scheduling/timeline.py` | Shared comparison distance and event steps |
+| `disk_scheduling/animation.py`, `disk_scheduling/track.js` | Shared controls, live metrics and disk track |
 | `disk_scheduling/university.py` | Synthetic file requests, original queue and completed scheduling results |
 | `disk_scheduling/plots.py` | Scheduling visualizations |
 | `disk_scheduling/workloads.py` | Research workloads and presets |
-| `RAID/` | RAID implementations, interfaces and comparisons |
+| `RAID/` | RAID models, standalone demos and performance comparisons |
+| `RAID/experiment.py`, `RAID/visualization.py`, `RAID/drives.js` | Recorded operations, verification and shared interactive drive cards |
 | `tests/` | Automated tests |
 | `requirements.txt` | Python dependencies |
 
@@ -355,7 +345,8 @@ python -m unittest discover -s tests -v
 | `test_proposed.py` | 5 | Research-based scheduling algorithms |
 | `test_raid01.py` | 14 | Shared drive, RAID 0 and RAID 1 |
 | `test_raid5.py` | 13 | RAID 5, recovery and comparison charts |
-| **Total** | **46** | |
+| `test_interactive.py` | 10 | Synchronized comparisons, drive traces, verification and complete scenario |
+| **Total** | **56** | |
 
 The test suite covers algorithm correctness, published examples, input validation, queue integrity, data distribution, disk failures, recovery and application integration.
 

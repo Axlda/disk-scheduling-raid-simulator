@@ -1,4 +1,12 @@
+import csv
+from io import StringIO
+
 import streamlit as st
+
+from RAID.experiment import DESCRIPTIONS, LEVELS
+from RAID.visualization import actions, drive_select, operate, show_array
+from disk_scheduling.compare import difference, interpretation
+from disk_scheduling.plots import plot_totals
 
 from disk_scheduling import animation
 from disk_scheduling.university import MAXIMUM, SIZES, Scenario
@@ -68,6 +76,9 @@ def incoming():
         if generate.button("Generate Requests", type="primary", width="stretch"):
             scenario.generate(level, head)
             state.pop("campus_player", None)
+            for key in list(state):
+                if key.startswith("campus_raid"):
+                    del state[key]
         st.caption("Simplified mechanical disk · 200 cylinders (0–199) · Each file operation targets one cylinder.")
 
     changed = (level, head) != (scenario.level, scenario.head)
@@ -124,17 +135,95 @@ def scheduling():
                   on_click=go, args=(3,))
 
 
+def try_another():
+    levels = list(LEVELS)
+    level = levels[(levels.index(scenario.experiment.level) + 1) % len(levels)]
+    state.campus_raid_level = level
+    scenario.storage(level, fresh=True)
+    state.pop("campus_raid_animation", None)
+
+
 def disk_failure():
-    st.subheader("Disk Failure")
-    st.write(f"The server finished {len(scenario.queue)} requests using {scenario.selected.name}. "
-             "Would students still have access to their files if a drive failed?")
-    st.info("Part 2 will use this queue and scheduling result for the RAID exercise and final report.")
-    st.button("Back", on_click=go, args=(2,))
+    st.write(f"{scenario.selected.name} serviced {len(scenario.queue)} requests. Can students retrieve "
+             "their uploads after a drive fails? RAID determines placement independently of the scheduling order.")
+    current = scenario.experiment
+    levels = list(LEVELS)
+    select, description = st.columns([1, 2.5], vertical_alignment="bottom")
+    level = select.selectbox("RAID level", levels, index=levels.index(current.level) if current else 0,
+                             key="campus_raid_level")
+    description.caption(DESCRIPTIONS[level] + " Three drives · four blocks per drive.")
+    exp = scenario.storage(level)
+    if current is not exp:
+        state.pop("campus_raid_animation", None)
+    with st.expander(f"{len(scenario.files)} assignments · one simulated block per upload"):
+        for i, file in enumerate(scenario.files):
+            st.write(f"B{i+1} · {file}")
+        st.caption("Each block stores the numeric request ID. All RAID levels use the same files.")
+    if not exp.original:
+        st.button("Store Student Files", type="primary", key="campus_raid_store",
+                  on_click=operate, args=(exp, "campus_raid", exp.write, scenario.payload))
+    index = exp.failed_index
+    if index is None:
+        index = drive_select(exp, "campus_raid", st) if exp.original else 0
+    show_array(exp, "campus_raid", index)
+    actions(exp, "campus_raid", index, scenario.files)
+    if exp.original and index == exp.failed_index:
+        st.caption(f"Drive {index+1} failed in this experiment · Recovery · {exp.recovery}")
+    back, retry, report = st.columns([1, 1.4, 1.5])
+    back.button("Back", on_click=go, args=(2,))
+    retry.button("Try Another RAID Level", on_click=try_another, disabled=not exp.retrieval)
+    report.button("Continue to Final Report", type="primary", on_click=go, args=(4,),
+                  disabled=not scenario.raid_results())
+    if not exp.retrieval:
+        st.caption("Attempt retrieval after a failure to include this experiment in the report.")
 
 
 def final_report():
-    st.info("The final report will be available after the RAID exercise in Part 2.")
-    st.button("Back", on_click=go, args=(3,))
+    raids = scenario.raid_results()
+    totals = {}
+    runs = []
+    baseline = next(iter(scenario.results.values()))
+    for (name, direction), result in scenario.results.items():
+        label = f"{name} ({direction})" if name in animation.DIRECTIONAL else name
+        totals[label] = result.total
+        runs.append({"Algorithm": label, "Movement": result.total, "Cylinders/request": round(result.average, 3),
+                     "Completed": len(result.service_order), "Change vs. first run": difference(baseline.total, result.total)})
+    names = list(dict.fromkeys(r.name for r in scenario.results.values()))
+    levels = list(dict.fromkeys(r["RAID level"] for r in raids))
+    st.subheader("Final Report")
+    st.write(f"**{scenario.level} workload** · {len(scenario.queue)} requests · Starting cylinder {scenario.head} "
+             f"· {len(names)} {'algorithm' if len(names) == 1 else 'algorithms'} · {', '.join(levels)}")
+    st.subheader("Disk scheduling")
+    st.table(runs)
+    st.write(interpretation(totals, runs[0]["Algorithm"]))
+    if len(runs) > 1:
+        with st.expander("Compare head movement"):
+            st.pyplot(plot_totals(totals))
+
+    st.subheader("Availability after a single drive failure")
+    st.dataframe(raids, hide_index=True, column_order=[k for k in raids[0] if k != "Assignment"])
+    successful = sum(row["Retrieval"] == "Success" for row in raids)
+    rebuilt = sum(row["Recovery"] == "Verified" for row in raids)
+    maintained = list(dict.fromkeys(row["RAID level"] for row in raids if row["Retrieval"] == "Success"))
+    if maintained:
+        st.write(f"{', '.join(maintained)} maintained access during a failure. "
+                 f"Successful reads · **{successful}/{len(raids)}** · Verified rebuilds · **{rebuilt}**")
+    else:
+        st.write("No assignment could be read after the failures in these trials.")
+    st.caption("Scheduling changes how far the head travels. RAID uses mirrors or parity to protect "
+               "access at the cost of usable space. Each array here had 12 raw blocks.")
+    output = StringIO()
+    rows = [{"Stage": "Scheduling", **row} for row in runs] + [{"Stage": "RAID", **row} for row in raids]
+    writer = csv.DictWriter(output, fieldnames=["Workload", "Requests", "Initial head", "Stage", *runs[0], *raids[0]])
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({"Workload": scenario.level, "Requests": len(scenario.queue),
+                         "Initial head": scenario.head, **row})
+    back, export, disk, raid = st.columns([.6, 1, 1.5, 1.3])
+    back.button("Back", on_click=go, args=(3,))
+    export.download_button("Download CSV", output.getvalue(), "deadline.csv", "text/csv", on_click="ignore")
+    disk.page_link("pages/disk_simulator.py", label="Explore Disk Scheduling")
+    raid.page_link("pages/raid_simulator.py", label="Explore RAID Simulator")
 
 
 header()
